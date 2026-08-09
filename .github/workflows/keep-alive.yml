@@ -2,8 +2,8 @@ name: Keep Supabase Alive
 
 on:
   schedule:
-    # Tous les mercredis et dimanches à 3h00 UTC (~14h heure Nouvelle-Calédonie)
-    - cron: '0 3 * * 0,3'
+    # Tous les jours à 20h00 UTC (~7h00 heure Nouvelle-Calédonie le lendemain)
+    - cron: '0 20 * * *'
   workflow_dispatch: {}  # permet de le lancer manuellement depuis l'onglet Actions
 
 jobs:
