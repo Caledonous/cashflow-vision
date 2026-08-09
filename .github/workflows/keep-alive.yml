@@ -10,7 +10,7 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase to prevent inactivity pause
+      - name: Write ping to keep_alive table
         run: |
           curl -s -X POST \
             "${{ secrets.SUPABASE_URL }}/rest/v1/keep_alive" \
@@ -18,4 +18,20 @@ jobs:
             -H "Content-Type: application/json" \
             -H "Prefer: return=minimal" \
             -d '{}'
-          echo "Ping envoyé à Supabase."
+          echo "Écriture envoyée."
+
+      - name: Read from cashflow_data table (simulates real app activity)
+        run: |
+          curl -s -X GET \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/cashflow_data?select=id&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Content-Type: application/json"
+          echo "Lecture envoyée."
+
+      - name: Read from keep_alive table
+        run: |
+          curl -s -X GET \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/keep_alive?select=id&order=id.desc&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Content-Type: application/json"
+          echo "Ping complet (lecture + écriture) envoyé à Supabase."
