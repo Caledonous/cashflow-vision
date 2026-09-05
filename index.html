@@ -9,20 +9,8 @@
   <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
-  <!-- Babel-standalone PINNÉ à 7.24.7 : les versions non épinglées peuvent activer le runtime JSX "automatic"
-       qui injecte des "import { jsx } from 'react/jsx-runtime'" dans la sortie compilée. Comme la balise
-       résultante n'est PAS type="module", le navigateur rejette à l'appendChild avec :
-       "Cannot use import statement outside a module" — exactement le symptôme observé.
-       Voir : transformScriptTags.ts:114 dans la trace. -->
-  <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
-  <!-- react-is : peer dependency obligatoire de Recharts 2.x. Sans ce script, Recharts charge mais
-       les composants ne rendent rien (échec silencieux). Source : npm officielle de recharts. -->
-  <script crossorigin src="https://unpkg.com/react-is@18.2.0/umd/react-is.production.min.js"></script>
-  <!-- Recharts : on garde le bundle UMD NON-minifié (Recharts.js, pas .min.js).
-       Bug UMD connu (recharts/recharts#1498) : le build .min.js n'attache pas toujours window.Recharts.
-       Le build dev Recharts.js est fiable et c'est celui du setup d'origine. À CHARGER APRÈS react-is. -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
-  <!-- Supabase JS v2 : bundle UMD officiel, version épinglée et chemin explicite -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 
   <style>
@@ -90,12 +78,6 @@
        ============================================================ */
     const SUPABASE_URL = 'https://kihfsxyfwbttxbeqrcif.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_q6vWkRVqHX4WInLcYPyKjw_ZqsQLq2F';
-    // Garde défensive : si le SDK Supabase n'a pas chargé (réseau, CDN, blocage extension),
-    // on lève une erreur claire plutôt que de planter sur "Cannot read property 'createClient' of undefined".
-    // Le watchdog (8s) du <script> ci-dessus affichera le message dans l'UI.
-    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
-      throw new Error('SDK Supabase non chargé (CDN inaccessible ou bloqué). Recharge la page ou vérifie la console réseau.');
-    }
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     
     const RechartsLib = window.Recharts || null;
@@ -2201,6 +2183,53 @@
     };
 
     /* ============================================================
+       MODAL SNAPSHOTS QUOTIDIENS (sauvegardes de secours)
+       ============================================================ */
+    const SnapshotsModal = ({ snapshots, loading, onRestore, onClose }) => {
+      return (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[70] p-4 animate-in">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[80vh] animate-zoom">
+            <div className="p-4 border-b border-slate-100 flex justify-between items-center shrink-0">
+              <h3 className="font-bold text-slate-800 flex items-center gap-2">
+                <History size={18} className="text-blue-600"/> Sauvegardes quotidiennes
+              </h3>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"><X size={20}/></button>
+            </div>
+            <div className="px-4 py-3 bg-blue-50 border-b border-blue-100 text-xs text-blue-700 shrink-0">
+              Un instantané de tes données est pris automatiquement chaque jour et conservé 30 jours. Utile en cas de problème technique.
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+              {loading && (
+                <div className="flex justify-center py-8"><Loader2 size={24} className="text-blue-600"/></div>
+              )}
+              {!loading && snapshots.length === 0 && (
+                <div className="text-center text-slate-400 italic py-8">
+                  Aucune sauvegarde disponible pour le moment. La première sera créée automatiquement demain.
+                </div>
+              )}
+              {!loading && snapshots.map(snap => {
+                const nbOps = snap.data?.operations?.length || 0;
+                return (
+                  <div key={snap.id} className="border border-slate-200 rounded-lg p-3 flex justify-between items-center">
+                    <div>
+                      <div className="font-medium text-slate-700 text-sm">
+                        {new Date(snap.snapshot_date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                      </div>
+                      <div className="text-[10px] text-slate-400">{nbOps} opération(s) enregistrée(s)</div>
+                    </div>
+                    <button onClick={() => onRestore(snap)} className="px-3 py-1.5 bg-blue-50 text-blue-600 text-xs font-medium rounded hover:bg-blue-100 flex items-center gap-1 shrink-0">
+                      <RotateCcw size={12}/> Restaurer
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    /* ============================================================
        APP PRINCIPALE
        ============================================================ */
     const App = () => {
@@ -2306,7 +2335,19 @@
       /* ----------------------------------------------------------
          CHARGEMENT INITIAL
          Stratégie : Supabase (si connecté) → localStorage en fallback
+         
+         GARDE-FOU CRITIQUE : dataLoadOk ne passe à true QUE si on est
+         certain d'avoir soit les vraies données, soit un compte
+         légitimement neuf. Tant que dataLoadOk est false, l'autosave
+         est bloquée (voir plus bas) — ça empêche un échec de chargement
+         d'écraser silencieusement les données existantes sur le serveur.
          ---------------------------------------------------------- */
+      const [dataLoadOk, setDataLoadOk] = useState(false);
+      const [loadRetryCounter, setLoadRetryCounter] = useState(0);
+      const [isSnapshotsOpen, setIsSnapshotsOpen] = useState(false);
+      const [snapshotsList, setSnapshotsList] = useState([]);
+      const [snapshotsLoading, setSnapshotsLoading] = useState(false);
+
       useEffect(() => {
         const applyData = (data) => {
           if (!data) return;
@@ -2346,6 +2387,9 @@
           return;
         }
 
+        setIsLoading(true);
+        setDataLoadOk(false);
+
         const loadFromSupabase = async () => {
           setStorageStatus('saving');
           try {
@@ -2359,27 +2403,38 @@
             if (error) throw error;
 
             if (rows && rows.length > 0) {
+              // Cas normal : on a bien récupéré les données existantes du serveur.
               applyData(rows[0].data);
               setLastSaveAt(new Date(rows[0].updated_at).getTime());
               setStorageStatus('saved');
+              setDataLoadOk(true);
             } else {
-              // Pas encore de ligne pour cet utilisateur : tenter le fallback local (migration depuis GAS export par ex.)
-              if (!loadLocalFallback()) {
-                setStorageStatus('saved'); // vide, mais OK
-              }
+              // Aucune ligne pour cet utilisateur : soit un compte réellement neuf,
+              // soit une migration depuis un export local. Dans les deux cas,
+              // c'est un état légitime (pas un échec) → autosave peut être activée.
+              loadLocalFallback();
+              setStorageStatus(prev => prev === 'saving' ? 'saved' : prev);
+              setDataLoadOk(true);
             }
           } catch (e) {
             console.error('Supabase load failed:', e);
-            if (!loadLocalFallback()) {
+            // ÉCHEC RÉSEAU/SERVEUR : on tente le filet local, mais on ne débloque
+            // JAMAIS l'autosave si ce filet échoue aussi — sinon on risque
+            // d'écraser les vraies données du serveur avec un état vide dès que
+            // la connexion reviendra. On affiche un écran bloquant à la place.
+            const localOk = loadLocalFallback();
+            if (localOk) {
+              setDataLoadOk(true);
+            } else {
               setStorageStatus('error');
-              showToast('Impossible de joindre Supabase', 'error');
+              setDataLoadOk(false);
             }
           }
           setIsLoading(false);
         };
 
         loadFromSupabase();
-      }, [session, showToast]);
+      }, [session, showToast, loadRetryCounter]);
 
       /* ----------------------------------------------------------
          SAUVEGARDE AUTOMATIQUE — robuste avec retry et fallback
@@ -2436,7 +2491,11 @@
       }, [session, showToast]);
 
       useEffect(() => {
-        if (isLoading || isSimulationMode) return;
+        // GARDE-FOU CRITIQUE : si le chargement initial n'a pas réussi
+        // (ni depuis Supabase, ni depuis le localStorage), on ne sauvegarde
+        // JAMAIS — ça empêcherait un état vide accidentel d'écraser les
+        // vraies données déjà présentes sur le serveur.
+        if (isLoading || isSimulationMode || !dataLoadOk) return;
         
         const payload = JSON.stringify({
           operations,
@@ -2462,7 +2521,7 @@
         }, 1500);
 
         return () => clearTimeout(saveDataTimeoutRef.current);
-      }, [operations, startingBalance, adjustments, currency, savingsAccounts, savingsAdjustments, goals, safetyMattress, criticalThreshold, isLoading, isSimulationMode, session, performSave]);
+      }, [operations, startingBalance, adjustments, currency, savingsAccounts, savingsAdjustments, goals, safetyMattress, criticalThreshold, isLoading, isSimulationMode, dataLoadOk, session, performSave]);
 
       /* ----------------------------------------------------------
          SAUVEGARDE FORCÉE (bouton manuel)
@@ -2784,6 +2843,48 @@
         showToast('Export CSV téléchargé', 'success');
       };
 
+      /* ----------------------------------------------------------
+         SNAPSHOTS QUOTIDIENS — restauration de secours
+         ---------------------------------------------------------- */
+      const handleOpenSnapshots = async () => {
+        setIsSnapshotsOpen(true);
+        setSnapshotsLoading(true);
+        try {
+          const { data, error } = await supabaseClient
+            .from('cashflow_snapshots')
+            .select('id, snapshot_date, data')
+            .eq('user_id', session.user.id)
+            .order('snapshot_date', { ascending: false })
+            .limit(30);
+          if (error) throw error;
+          setSnapshotsList(data || []);
+        } catch (e) {
+          console.error('Erreur chargement snapshots:', e);
+          showToast('Impossible de charger les sauvegardes', 'error');
+        }
+        setSnapshotsLoading(false);
+      };
+
+      const handleRestoreSnapshot = (snap) => {
+        setConfirmDialog({
+          title: `Restaurer la sauvegarde du ${snap.snapshot_date} ?`,
+          message: 'Tes données actuelles seront remplacées par celles de cette sauvegarde. Exporte d\'abord si tu veux garder une trace de l\'état actuel.',
+          danger: true,
+          confirmText: 'Restaurer',
+          onConfirm: () => {
+            const migrated = migrateImportedData(snap.data);
+            setOperations(migrated.operations);
+            setStartingBalance(migrated.startingBalance);
+            setAdjustments(migrated.adjustments);
+            if (snap.data.savingsAccounts) setSavingsAccounts(snap.data.savingsAccounts);
+            if (snap.data.goals) setGoals(snap.data.goals);
+            setConfirmDialog(null);
+            setIsSnapshotsOpen(false);
+            showToast(`Données restaurées depuis le ${snap.snapshot_date}`, 'success');
+          }
+        });
+      };
+
       const handleImportClick = () => { fileInputRef.current?.click(); };
 
       const handleImportFile = (event) => {
@@ -3085,6 +3186,40 @@
         );
       }
 
+      // ÉCRAN BLOQUANT DE SÉCURITÉ : le chargement a échoué (Supabase injoignable)
+      // et il n'y a pas de copie locale de secours. On refuse d'afficher l'app
+      // vide pour ne jamais risquer d'écraser silencieusement des données
+      // existantes sur le serveur via l'autosauvegarde.
+      if (!dataLoadOk) {
+        return (
+          <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+            <div className="bg-white rounded-xl shadow-lg border border-rose-200 w-full max-w-md p-6 text-center">
+              <AlertTriangle size={40} className="text-rose-500 mx-auto mb-3"/>
+              <h2 className="font-bold text-slate-800 text-lg mb-2">Impossible de charger tes données</h2>
+              <p className="text-sm text-slate-500 mb-4">
+                La connexion au serveur a échoué et aucune copie locale n'a été trouvée sur cet appareil.
+                Par sécurité, l'application ne s'ouvre pas pour éviter d'écraser tes données existantes.
+              </p>
+              <p className="text-xs text-slate-400 mb-4">
+                Vérifie ta connexion internet, ou réessaie dans quelques minutes si le service est temporairement indisponible (voir <a href="https://status.supabase.com" target="_blank" rel="noopener" className="text-blue-600 underline">status.supabase.com</a>).
+              </p>
+              <button 
+                onClick={() => setLoadRetryCounter(c => c + 1)}
+                className="w-full py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700"
+              >
+                Réessayer
+              </button>
+              <button 
+                onClick={async () => { await supabaseClient.auth.signOut(); }}
+                className="w-full py-2 mt-2 text-xs text-slate-400 hover:text-slate-600"
+              >
+                Se déconnecter
+              </button>
+            </div>
+          </div>
+        );
+      }
+
       /* ----------------------------------------------------------
          RENDU UI
          ---------------------------------------------------------- */
@@ -3178,6 +3313,9 @@
                   <Download size={12}/> CSV
                 </button>
               </div>
+              <button onClick={handleOpenSnapshots} className="w-full py-2 bg-white border border-slate-300 rounded-lg text-slate-600 text-xs font-medium hover:border-indigo-400 hover:text-indigo-600 flex items-center justify-center gap-1">
+                <History size={12}/> Sauvegardes quotidiennes
+              </button>
             </div>
 
             {/* SIMULATION MODE */}
@@ -3568,6 +3706,15 @@
               onClose={() => setActiveTarget(null)}
               onConfirm={handlePaymentConfirm}
               currency={currency}
+            />
+          )}
+
+          {isSnapshotsOpen && (
+            <SnapshotsModal 
+              snapshots={snapshotsList}
+              loading={snapshotsLoading}
+              onRestore={handleRestoreSnapshot}
+              onClose={() => setIsSnapshotsOpen(false)}
             />
           )}
 
