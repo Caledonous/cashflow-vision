@@ -1,4 +1,4 @@
-name: Keep Supabase Alive
+name: Keep Supabase Alive & Daily Snapshot
 
 on:
   schedule:
@@ -34,4 +34,20 @@ jobs:
             "${{ secrets.SUPABASE_URL }}/rest/v1/keep_alive?select=id&order=id.desc&limit=1" \
             -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
             -H "Content-Type: application/json"
-          echo "Ping complet (lecture + écriture) envoyé à Supabase."
+          echo "Ping complet envoyé à Supabase."
+
+      - name: Create daily snapshot of all user data
+        run: |
+          curl -s -X POST \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/rpc/create_daily_snapshot" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Content-Type: application/json"
+          echo "Snapshot quotidien créé."
+
+      - name: Cleanup snapshots older than 30 days
+        run: |
+          curl -s -X POST \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/rpc/cleanup_old_snapshots" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Content-Type: application/json"
+          echo "Nettoyage des anciens snapshots effectué."
