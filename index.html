@@ -1487,9 +1487,26 @@
        Un budget total décidé d'avance, un mois cible, et des paiements
        rattachés qui le grignotent. Le reste tombe au mois cible.
        ============================================================ */
-    const EnvelopeManager = ({ envelopes, rest, operations, onSave, onDelete, onClose, currency }) => {
+    const EnvelopeManager = ({ envelopes, rest, operations, onSave, onDelete, onPay, onDeletePay, onClose, currency }) => {
       const rate = currency === 'XPF' ? RATE_EUR_XPF : 1;
       const [editing, setEditing] = useState(null);
+      // Saisie d'un paiement déjà effectué, rattaché à une enveloppe
+      const [paying, setPaying] = useState(null);
+
+      const submitPay = () => {
+        if (!paying) return;
+        const amount = parseFloat(paying.amount);
+        if (!paying.label.trim() || !isFinite(amount) || amount <= 0 || !paying.date) return;
+        onPay({
+          envId: paying.envId,
+          opId: paying.opId || null,
+          label: paying.label.trim(),
+          amount: amount / rate,
+          date: paying.date,
+          category: paying.category
+        });
+        setPaying(null);
+      };
 
       const blank = () => ({
         id: null,
@@ -1564,17 +1581,60 @@
                     <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden mt-2">
                       <div className={`h-full rounded-full ${r.over > 0 ? 'bg-rose-500' : 'bg-violet-500'}`} style={{ width: pct + '%' }} />
                     </div>
-                    {attached.length > 0 && (
-                      <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
-                        {attached.map(o => (
-                          <div key={o.id} className="flex items-center gap-2 text-[11px] text-slate-600">
-                            <span className="w-16 shrink-0 text-slate-400">{String(o.date || '').substring(0, 7)}</span>
-                            <span className="flex-1 truncate">{o.label}</span>
-                            <span className="font-semibold">{formatCurrency(o.amount * rate, currency)}</span>
+                    <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
+                      {attached.map(o => (
+                        <div key={o.id} className="flex items-center gap-2 text-[11px] text-slate-600 group">
+                          <span className="w-20 shrink-0 text-slate-400">{String(o.date || '')}</span>
+                          <button
+                            onClick={() => setPaying({ envId: env.id, opId: o.id, label: o.label, amount: Math.round((o.amount || 0) * rate), date: o.date || '', category: o.category || env.category })}
+                            className="flex-1 truncate text-left hover:text-violet-700 hover:underline">
+                            {o.label}
+                          </button>
+                          <span className="font-semibold">{formatCurrency(o.amount * rate, currency)}</span>
+                          <button onClick={() => onDeletePay(o)}
+                            className="p-0.5 text-slate-300 hover:text-rose-600"><Trash2 size={12}/></button>
+                        </div>
+                      ))}
+
+                      {(!paying || paying.envId !== env.id) && (
+                        <button
+                          onClick={() => setPaying({ envId: env.id, opId: null, label: '', amount: '', date: new Date().toISOString().slice(0, 10), category: env.category })}
+                          className="w-full mt-1 py-1.5 border border-dashed border-violet-300 text-violet-700 text-[11px] font-medium rounded hover:bg-violet-50 flex items-center justify-center gap-1">
+                          <Plus size={12}/> J'ai payé une dépense à l'avance
+                        </button>
+                      )}
+
+                      {paying && paying.envId === env.id && (
+                        <div className="mt-2 p-2 rounded-lg bg-violet-50 border border-violet-200 space-y-2">
+                          <input autoFocus type="text" value={paying.label}
+                            onChange={(e) => setPaying({ ...paying, label: e.target.value })}
+                            placeholder="Billet d'avion"
+                            className="w-full p-1.5 text-xs border border-slate-300 rounded" />
+                          <div className="grid grid-cols-2 gap-2">
+                            <input type="number" value={paying.amount}
+                              onChange={(e) => setPaying({ ...paying, amount: e.target.value })}
+                              placeholder={'Montant (' + currency + ')'}
+                              className="w-full p-1.5 text-xs border border-slate-300 rounded" />
+                            <input type="date" value={paying.date}
+                              onChange={(e) => setPaying({ ...paying, date: e.target.value })}
+                              className="w-full p-1.5 text-xs border border-slate-300 rounded" />
                           </div>
-                        ))}
-                      </div>
-                    )}
+                          <p className="text-[10px] text-slate-500 leading-snug">
+                            Cette dépense est comptée à sa date réelle et déduite du budget : le reste du mois cible
+                            baisse d'autant. Si la date est déjà passée, elle est déjà sortie de ta banque — ton solde
+                            prévisionnel remonte donc du même montant, c'est normal.
+                          </p>
+                          <div className="flex gap-2">
+                            <button onClick={() => setPaying(null)}
+                              className="flex-1 px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-200 rounded">Annuler</button>
+                            <button onClick={submitPay}
+                              className="flex-1 px-2 py-1.5 text-xs bg-violet-600 text-white hover:bg-violet-700 rounded font-medium">
+                              {paying.opId ? 'Enregistrer' : 'Ajouter'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -3063,6 +3123,55 @@
         showToast('Enveloppe enregistrée', 'success');
       };
 
+      /* Un paiement anticipé : une opération ponctuelle rattachée à l'enveloppe,
+         inscrite d'emblée comme réellement payée pour ne pas réapparaître
+         dans le pilotage du mois. */
+      const handleEnvelopePayment = ({ envId, opId, label, amount, date, category }) => {
+        const id = opId || ('envpay_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+        const ym = String(date).substring(0, 7);
+        setOperations(prev => {
+          const op = {
+            id,
+            label,
+            amount,
+            type: OperationType.EXPENSE,
+            frequency: Frequency.ONCE,
+            date,
+            category: category || DEFAULT_CATEGORY,
+            tags: [],
+            envelopeId: envId
+          };
+          const i = prev.findIndex(o => o.id === id);
+          if (i >= 0) { const next = [...prev]; next[i] = { ...prev[i], ...op }; return next; }
+          return [...prev, op];
+        });
+        setActuals(prev => {
+          const next = {};
+          Object.entries(prev).forEach(([k, m]) => {
+            const mm = { ...m };
+            delete mm[id];
+            if (Object.keys(mm).length) next[k] = mm;
+          });
+          next[ym] = { ...(next[ym] || {}), [id]: { status: 'PAID', amount, date } };
+          return next;
+        });
+        showToast('Paiement enregistré dans l’enveloppe', 'success');
+      };
+
+      const handleEnvelopePaymentDelete = (op) => {
+        setOperations(prev => prev.filter(o => o.id !== op.id));
+        setActuals(prev => {
+          const next = {};
+          Object.entries(prev).forEach(([k, m]) => {
+            const mm = { ...m };
+            delete mm[op.id];
+            if (Object.keys(mm).length) next[k] = mm;
+          });
+          return next;
+        });
+        showToast('Paiement retiré', 'success');
+      };
+
       const handleDeleteEnvelope = (env) => {
         setConfirmDialog({
           title: 'Supprimer l’enveloppe',
@@ -4080,6 +4189,8 @@
               operations={operations}
               onSave={handleSaveEnvelope}
               onDelete={handleDeleteEnvelope}
+              onPay={handleEnvelopePayment}
+              onDeletePay={handleEnvelopePaymentDelete}
               onClose={() => setIsEnvelopesOpen(false)}
               currency={currency}
             />
