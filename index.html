@@ -284,33 +284,72 @@
          paiement rattaché le grignote : la ligne du mois cible ne porte plus
          que le reste à payer. Le total dépensé reste donc constant, quelle que
          soit la répartition dans le temps. */
+      const startYM = generateMonthKey(currentDate);
+      const horizonYM = generateMonthKey(addMonths(currentDate, MONTHS_TO_FORECAST));
       const envelopeRest = {};
-      const envelopeLines = (envelopes || []).map(env => {
-        let consumed = 0;
+      const envelopeLines = [];
+
+      (envelopes || []).forEach(env => {
+        const total = env.total || 0;
+        if (!env.targetMonth) {
+          envelopeRest[env.id] = { total, consumed: 0, rest: total, over: 0, month: null, occurrences: [] };
+          return;
+        }
+
+        // Échéances : une seule, ou une par an jusqu'à l'horizon
+        const occMonths = [];
+        if (env.recurrence === 'ANNUAL') {
+          const [y0, m0] = env.targetMonth.split('-').map(Number);
+          for (let k = 0; k < 25; k++) {
+            const mo = (y0 + k) + '-' + String(m0).padStart(2, '0');
+            occMonths.push(mo);
+            if (mo > horizonYM) break;
+          }
+        } else {
+          occMonths.push(env.targetMonth);
+        }
+
+        // Chaque paiement alimente la première échéance qui vient après lui
+        const byOcc = {};
         (operations || []).forEach(o => {
           if (o.envelopeId !== env.id) return;
           const oym = String(o.date || o.startDate || '').substring(0, 7);
           const rec = (actuals && actuals[oym]) ? actuals[oym][o.id] : null;
           if (rec && rec.status === 'SKIPPED') return;
-          if (rec && rec.status === 'PAID' && typeof rec.amount === 'number') consumed += rec.amount;
-          else consumed += (o.amount || 0);
+          const amt = (rec && rec.status === 'PAID' && typeof rec.amount === 'number') ? rec.amount : (o.amount || 0);
+          if (!amt) return;
+          const occ = occMonths.find(mo => mo >= oym) || occMonths[occMonths.length - 1];
+          byOcc[occ] = (byOcc[occ] || 0) + amt;
         });
-        const total = env.total || 0;
-        envelopeRest[env.id] = { consumed, rest: Math.max(0, total - consumed), total, over: Math.max(0, consumed - total) };
-        if (!env.targetMonth) return null;
-        return {
-          id: '__env_' + env.id,
-          label: env.name + ' — reste à payer',
-          amount: Math.max(0, total - consumed),
-          type: OperationType.EXPENSE,
-          frequency: Frequency.ONCE,
-          date: env.targetMonth + '-01',
-          category: env.category || DEFAULT_CATEGORY,
-          tags: [],
-          isEnvelope: true,
-          envelopeId: env.id
-        };
-      }).filter(l => l && l.amount > 0);
+
+        const occurrences = occMonths.map(mo => {
+          const consumed = byOcc[mo] || 0;
+          return { month: mo, total, consumed, rest: Math.max(0, total - consumed), over: Math.max(0, consumed - total) };
+        });
+
+        const next = occurrences.find(o => o.month >= startYM) || occurrences[occurrences.length - 1];
+        envelopeRest[env.id] = Object.assign({}, next, {
+          occurrences,
+          recurrence: env.recurrence || 'ONCE'
+        });
+
+        occurrences.forEach(o => {
+          if (o.rest <= 0) return;
+          envelopeLines.push({
+            id: '__env_' + env.id + '_' + o.month,
+            label: env.name + ' — reste à payer',
+            amount: o.rest,
+            type: OperationType.EXPENSE,
+            frequency: Frequency.ONCE,
+            date: o.month + '-01',
+            category: env.category || DEFAULT_CATEGORY,
+            tags: [],
+            isEnvelope: true,
+            envelopeId: env.id,
+            occMonth: o.month
+          });
+        });
+      });
 
       const allOperations = (operations || []).concat(envelopeLines);
 
@@ -1513,7 +1552,8 @@
         name: '',
         total: '',
         targetMonth: generateMonthKey(addMonths(new Date(), 3)),
-        category: 'VACANCES'
+        category: 'VACANCES',
+        recurrence: 'ONCE'
       });
 
       const submit = () => {
@@ -1525,7 +1565,8 @@
           name: editing.name.trim(),
           total: total / rate,
           targetMonth: editing.targetMonth,
-          category: editing.category
+          category: editing.category,
+          recurrence: editing.recurrence || 'ONCE'
         });
         setEditing(null);
       };
@@ -1553,17 +1594,28 @@
               )}
 
               {envelopes.map(env => {
-                const r = (rest && rest[env.id]) || { consumed: 0, rest: env.total || 0, total: env.total || 0, over: 0 };
+                const r = (rest && rest[env.id]) || { consumed: 0, rest: env.total || 0, total: env.total || 0, over: 0, month: env.targetMonth, occurrences: [] };
                 const pct = r.total > 0 ? Math.min(100, Math.round((r.consumed / r.total) * 100)) : 0;
-                const attached = operations
+                const recurring = (env.recurrence || 'ONCE') === 'ANNUAL';
+                const occMonths = (r.occurrences || []).map(o => o.month);
+                const occOf = (o) => {
+                  const oym = String(o.date || '').substring(0, 7);
+                  return occMonths.find(mo => mo >= oym) || (occMonths.length ? occMonths[occMonths.length - 1] : null);
+                };
+                const all = operations
                   .filter(o => o.envelopeId === env.id)
                   .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+                const attached = recurring ? all.filter(o => occOf(o) === r.month) : all;
+                const older = all.length - attached.length;
                 return (
                   <div key={env.id} className="border border-slate-200 rounded-lg p-3 bg-white">
                     <div className="flex justify-between items-start gap-2">
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-800 text-sm truncate">{env.name}</div>
-                        <div className="text-[11px] text-slate-500">cible {env.targetMonth}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {recurring ? 'prochaine échéance ' : 'cible '}{r.month || env.targetMonth}
+                          {recurring && <span className="ml-1 px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 font-semibold flex-none inline-flex items-center gap-0.5"><Repeat size={9}/> chaque année</span>}
+                        </div>
                       </div>
                       <div className="flex gap-1 shrink-0">
                         <button onClick={() => setEditing({ ...env, total: Math.round((env.total || 0) * rate) })}
@@ -1582,6 +1634,11 @@
                       <div className={`h-full rounded-full ${r.over > 0 ? 'bg-rose-500' : 'bg-violet-500'}`} style={{ width: pct + '%' }} />
                     </div>
                     <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
+                      {older > 0 && (
+                        <div className="text-[10px] text-slate-400 italic">
+                          {older} paiement{older > 1 ? 's' : ''} sur les échéances précédentes, déjà soldées.
+                        </div>
+                      )}
                       {attached.map(o => (
                         <div key={o.id} className="flex items-center gap-2 text-[11px] text-slate-600 group">
                           <span className="w-20 shrink-0 text-slate-400">{String(o.date || '')}</span>
@@ -1662,14 +1719,31 @@
                         className="w-full p-2 border border-slate-300 rounded-lg mt-1" />
                     </div>
                   </div>
-                  <div>
-                    <label className="text-xs font-medium text-slate-500 uppercase">Catégorie</label>
-                    <select value={editing.category}
-                      onChange={(e) => setEditing({ ...editing, category: e.target.value })}
-                      className="w-full p-2 border border-slate-300 rounded-lg mt-1 bg-white">
-                      {CATEGORY_LIST.map(c => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
-                    </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-xs font-medium text-slate-500 uppercase">Catégorie</label>
+                      <select value={editing.category}
+                        onChange={(e) => setEditing({ ...editing, category: e.target.value })}
+                        className="w-full p-2 border border-slate-300 rounded-lg mt-1 bg-white">
+                        {CATEGORY_LIST.map(c => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs font-medium text-slate-500 uppercase">Rythme</label>
+                      <select value={editing.recurrence || 'ONCE'}
+                        onChange={(e) => setEditing({ ...editing, recurrence: e.target.value })}
+                        className="w-full p-2 border border-slate-300 rounded-lg mt-1 bg-white">
+                        <option value="ONCE">Une seule fois</option>
+                        <option value="ANNUAL">Tous les ans</option>
+                      </select>
+                    </div>
                   </div>
+                  {editing.recurrence === 'ANNUAL' && (
+                    <p className="text-[10px] text-slate-500">
+                      Le budget sera reconduit chaque année au même mois, jusqu'au bout de la projection.
+                      Un paiement alimente toujours la prochaine échéance à venir.
+                    </p>
+                  )}
                   <div className="flex gap-2 pt-1">
                     <button onClick={() => setEditing(null)} className="flex-1 px-3 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-lg">Annuler</button>
                     <button onClick={submit} className="flex-1 px-3 py-2 text-sm bg-violet-600 text-white hover:bg-violet-700 rounded-lg font-medium">Enregistrer</button>
