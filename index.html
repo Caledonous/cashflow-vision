@@ -679,7 +679,7 @@
        ============================================================ */
     const CategoryChip = ({ catId, size = 'sm' }) => {
       const cat = CATEGORIES[catId] || CATEGORIES.AUTRE;
-      const cls = size === 'xs' ? 'text-[10px] px-1.5 py-0.5' : 'text-xs px-2 py-0.5';
+      const cls = size === 'xs' ? 'text-[11px] px-1.5 py-0.5' : 'text-xs px-2 py-0.5';
       return (
         <span 
           className={`inline-flex items-center gap-1 ${cls} rounded-full font-medium`}
@@ -745,7 +745,7 @@
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] animate-zoom">
             <div className="p-4 border-b border-slate-100 flex justify-between items-center shrink-0">
               <h3 className="font-bold text-slate-800">{initialData ? 'Modifier' : 'Nouvelle opération'}</h3>
-              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"><X size={20}/></button>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100" aria-label="Fermer"><X size={20}/></button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               <div>
@@ -796,7 +796,7 @@
                     <option value="">Aucune</option>
                     {envelopes.map(env => <option key={env.id} value={env.id}>{env.name}</option>)}
                   </select>
-                  <p className="text-[10px] text-slate-400 mt-1">Cette dépense sera déduite du budget de l'enveloppe.</p>
+                  <p className="text-[11px] text-slate-400 mt-1">Cette dépense sera déduite du budget de l'enveloppe.</p>
                 </div>
               )}
 
@@ -852,7 +852,7 @@
             <h3 className={`text-xs md:text-sm font-semibold uppercase tracking-wider ${isSimulation ? 'text-amber-600' : 'text-slate-500'}`}>
               {isSimulation ? "Projection (Simulation)" : `Projection (${showAll ? '10 ans' : '2 ans'})`}
             </h3>
-            <button onClick={() => setShowAll(!showAll)} className="text-[10px] flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded border border-slate-200 text-slate-600">
+            <button onClick={() => setShowAll(!showAll)} className="text-[11px] flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded border border-slate-200 text-slate-600">
               {showAll ? <ZoomIn size={12}/> : <ZoomOut size={12}/>}
               {showAll ? 'Réduire' : 'Voir 10 ans'}
             </button>
@@ -882,7 +882,7 @@
     /* ============================================================
        CAMEMBERT : DÉPENSES PAR CATÉGORIE (mois courant)
        ============================================================ */
-    const CategoryPieChart = ({ operations, currency }) => {
+    const CategoryPieChart = ({ operations, currency, extraMonthly = [] }) => {
       const rate = currency === 'XPF' ? RATE_EUR_XPF : 1;
       if (!RechartsLib) return null;
       
@@ -899,6 +899,7 @@
           const cat = op.category || DEFAULT_CATEGORY;
           totals[cat] = (totals[cat] || 0) + amount;
         });
+        extraMonthly.forEach(e => { totals[e.catId] = (totals[e.catId] || 0) + e.amount; });
         return Object.entries(totals)
           .map(([catId, val]) => ({
             name: CATEGORIES[catId]?.label || catId,
@@ -908,7 +909,7 @@
           }))
           .filter(d => d.value > 0)
           .sort((a, b) => b.value - a.value);
-      }, [operations, rate]);
+      }, [operations, extraMonthly, rate]);
 
       const total = data.reduce((sum, d) => sum + d.value, 0);
 
@@ -984,20 +985,18 @@
         <div className={`bg-white rounded-xl border shadow-sm overflow-hidden ${isSimulation ? 'border-amber-300' : 'border-slate-200'}`}>
           <div className="p-3 border-b border-slate-100 flex justify-between items-center">
             <h3 className="text-xs md:text-sm font-semibold uppercase tracking-wider text-slate-500">Tableau prévisionnel</h3>
-            <button onClick={() => setShowAll(!showAll)} className="text-[10px] flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded text-slate-600">
+            <button onClick={() => setShowAll(!showAll)} className="text-[11px] flex items-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded text-slate-600">
               {showAll ? 'Réduire' : 'Voir 10 ans'}
             </button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
+              <thead className="bg-slate-50 text-[11px] uppercase text-slate-500">
                 <tr>
                   <th className="px-4 md:px-6 py-2.5 text-left">Mois</th>
                   <th className="px-4 md:px-6 py-2.5 text-right">Revenus</th>
                   <th className="px-4 md:px-6 py-2.5 text-right">Dépenses</th>
                   <th className="px-4 md:px-6 py-2.5 text-right" title="Argent disponible sur ton compte bancaire">Compte courant</th>
-                  <th className="px-4 md:px-6 py-2.5 text-right text-emerald-600" title="Capital épargné cumulé (versements + intérêts composés)">Capital épargné</th>
-                  <th className="px-4 md:px-6 py-2.5 text-right font-bold" title="Compte courant + Capital épargné">Patrimoine</th>
                 </tr>
               </thead>
               <tbody>
@@ -1015,7 +1014,7 @@
                           <ChevronRight size={12} className="text-slate-400"/>
                           <span className="font-medium text-slate-700">{m.label}</span>
                           {m.events.length > 0 && (
-                            <span className="text-[10px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded">{m.events.length}</span>
+                            <span className="text-[11px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded">{m.events.length}</span>
                           )}
                         </div>
                       </td>
@@ -1042,12 +1041,6 @@
                             {formatCurrency(m.finalEndBalance, currency)}
                           </span>
                         )}
-                      </td>
-                      <td className="px-4 md:px-6 py-2.5 text-right text-emerald-700">
-                        {m.savingsCapital > 0 ? formatCurrency(m.savingsCapital, currency) : '-'}
-                      </td>
-                      <td className={`px-4 md:px-6 py-2.5 text-right font-bold ${m.patrimoine < 0 ? 'text-rose-600' : 'text-indigo-700'}`}>
-                        {formatCurrency(m.patrimoine, currency)}
                       </td>
                     </tr>
                   );
@@ -1140,7 +1133,7 @@
                   Solde fin : <span className={`font-bold ${m.finalEndBalance < 0 ? 'text-rose-600' : 'text-slate-700'}`}>{formatCurrency(m.finalEndBalance, currency)}</span>
                 </div>
               </div>
-              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200"><X size={20}/></button>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200" aria-label="Fermer"><X size={20}/></button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {/* REVENUS */}
@@ -1196,21 +1189,21 @@
                     {m.accountsActivity.map((acc, i) => (
                       <div key={i} className="bg-indigo-50/60 rounded px-2 py-1.5">
                         <div className="text-xs flex items-center gap-2 text-slate-700">
-                          <span className="flex-1 truncate font-medium">{acc.name} <span className="text-slate-400 text-[10px]">({acc.type})</span></span>
+                          <span className="flex-1 truncate font-medium">{acc.name} <span className="text-slate-400 text-[11px]">({acc.type})</span></span>
                           <SavingsBalanceCell 
                             value={acc.newBalance}
                             currency={currency}
                             onAdjust={(v) => onSavingsAdjustment(m.monthKey, acc.id, v)}
                           />
                         </div>
-                        <div className="flex gap-3 text-[10px] text-slate-500 mt-0.5 ml-0">
+                        <div className="flex gap-3 text-[11px] text-slate-500 mt-0.5 ml-0">
                           {acc.deposit > 0 && <span>↓ Versé : {formatCurrency(acc.deposit, currency)}</span>}
                           {acc.interest > 0 && <span className="text-emerald-600">+ Intérêts : {formatCurrency(acc.interest, currency)}</span>}
                         </div>
                       </div>
                     ))}
                   </div>
-                  <div className="mt-2 text-[10px] text-indigo-600 italic text-center">
+                  <div className="mt-2 text-[11px] text-indigo-600 italic text-center">
                     Patrimoine total ce mois : {formatCurrency(m.patrimoine || 0, currency)}
                   </div>
                 </div>
@@ -1248,7 +1241,7 @@
                   </button>
                 </div>
               )}
-              <div className="p-3 bg-slate-50 text-[10px] text-slate-500 text-center">
+              <div className="p-3 bg-slate-50 text-[11px] text-slate-500 text-center">
                 {(m.activeOperations || []).length} opération(s) active(s) ce mois
               </div>
             </div>
@@ -1313,7 +1306,7 @@
                 <CreditCard size={18} className="text-blue-600"/>
                 {op.label}
               </h3>
-              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"><X size={20}/></button>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100" aria-label="Fermer"><X size={20}/></button>
             </div>
 
             <div className="p-4 space-y-3 flex-1 overflow-y-auto">
@@ -1444,7 +1437,7 @@
               <div className="font-medium text-slate-800 text-sm truncate">{op.label}</div>
               <div className="flex items-center gap-2 mt-1 flex-wrap">
                 <CategoryChip catId={op.category || DEFAULT_CATEGORY} size="xs"/>
-                {rec && <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">{statusLabel(rec)}</span>}
+                {rec && <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">{statusLabel(rec)}</span>}
               </div>
             </div>
             <div className={`text-sm font-bold shrink-0 ${op.type === OperationType.INCOME ? 'text-emerald-600' : 'text-rose-600'}`}>
@@ -1455,7 +1448,7 @@
           {rec ? (
             <div className="flex gap-1.5 flex-wrap">
               {rec.status === 'PAID' && typeof rec.amount === 'number' && Math.abs(rec.amount - op.amount) > 0.5 && (
-                <span className="text-[10px] text-slate-500 self-center">prévu {formatCurrency(op.amount * rate, currency)}</span>
+                <span className="text-[11px] text-slate-500 self-center">prévu {formatCurrency(op.amount * rate, currency)}</span>
               )}
               <button onClick={() => onAction(op, currentMonthKey, 'UNDO')}
                 className="px-2 py-1.5 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:border-blue-400 hover:text-blue-600 flex items-center gap-1">
@@ -1490,7 +1483,7 @@
                   <CalendarCheck size={18} className="text-indigo-600"/>
                   Pilotage – {monthLabel}
                 </h3>
-                <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200"><X size={20}/></button>
+                <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200" aria-label="Fermer"><X size={20}/></button>
               </div>
               <div className="mt-2">
                 <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
@@ -1508,12 +1501,12 @@
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-2">
               {dueThisMonth.length === 0 && <div className="text-center text-slate-400 italic py-8">Aucune opération à valider ce mois</div>}
-              {todo.length > 0 && <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">À pointer</div>}
+              {todo.length > 0 && <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">À pointer</div>}
               {todo.map(op => card(op, null))}
-              {done.length > 0 && <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 pt-2">Déjà pointées</div>}
+              {done.length > 0 && <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 pt-2">Déjà pointées</div>}
               {done.map(op => card(op, monthActuals[op.id]))}
             </div>
-            <div className="p-3 border-t border-slate-100 bg-slate-50 text-[10px] text-slate-500 text-center shrink-0">
+            <div className="p-3 border-t border-slate-100 bg-slate-50 text-[11px] text-slate-500 text-center shrink-0">
               Le pointage ne crée plus de ligne technique : il enregistre le réel à côté du prévu.
             </div>
           </div>
@@ -1579,7 +1572,7 @@
               <h3 className="font-bold text-slate-800 flex items-center gap-2">
                 <PiggyBank size={18} className="text-violet-600"/> Enveloppes
               </h3>
-              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200"><X size={20}/></button>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200" aria-label="Fermer"><X size={20}/></button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
@@ -1620,9 +1613,9 @@
                       </div>
                       <div className="flex gap-1 shrink-0">
                         <button onClick={() => setEditing({ ...env, total: Math.round((env.total || 0) * rate) })}
-                          className="p-1.5 text-slate-400 hover:text-blue-600 rounded hover:bg-slate-100"><Edit2 size={14}/></button>
+                          className="p-1.5 text-slate-400 hover:text-blue-600 rounded hover:bg-slate-100" aria-label="Modifier"><Edit2 size={14}/></button>
                         <button onClick={() => onDelete(env)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded hover:bg-slate-100"><Trash2 size={14}/></button>
+                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded hover:bg-slate-100" aria-label="Supprimer"><Trash2 size={14}/></button>
                       </div>
                     </div>
                     <div className="flex items-baseline gap-2 mt-1.5">
@@ -1642,7 +1635,7 @@
                     </div>
                     <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
                       {older > 0 && (
-                        <div className="text-[10px] text-slate-400 italic">
+                        <div className="text-[11px] text-slate-400 italic">
                           {older} paiement{older > 1 ? 's' : ''} sur les échéances précédentes, déjà soldées.
                         </div>
                       )}
@@ -1656,7 +1649,7 @@
                           </button>
                           <span className="font-semibold">{formatCurrency(o.amount * rate, currency)}</span>
                           <button onClick={() => onDeletePay(o)}
-                            className="p-0.5 text-slate-300 hover:text-rose-600"><Trash2 size={12}/></button>
+                            className="p-0.5 text-slate-300 hover:text-rose-600" aria-label="Supprimer"><Trash2 size={12}/></button>
                         </div>
                       ))}
 
@@ -1683,7 +1676,7 @@
                               onChange={(e) => setPaying({ ...paying, date: e.target.value })}
                               className="w-full p-1.5 text-xs border border-slate-300 rounded" />
                           </div>
-                          <p className="text-[10px] text-slate-500 leading-snug">
+                          <p className="text-[11px] text-slate-500 leading-snug">
                             Cette dépense est comptée à sa date réelle et déduite du budget : le reste du mois cible
                             baisse d'autant. Si la date est déjà passée, elle est déjà sortie de ta banque — ton solde
                             prévisionnel remonte donc du même montant, c'est normal.
@@ -1746,7 +1739,7 @@
                     </div>
                   </div>
                   {editing.recurrence === 'ANNUAL' && (
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[11px] text-slate-500">
                       Le budget sera reconduit chaque année au même mois, jusqu'au bout de la projection.
                       Un paiement alimente toujours la prochaine échéance à venir.
                     </p>
@@ -1784,7 +1777,7 @@
               <h3 className="font-bold text-slate-800 flex items-center gap-2">
                 <History size={18} className="text-blue-600"/> Historique des sauvegardes
               </h3>
-              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"><X size={20}/></button>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100" aria-label="Fermer"><X size={20}/></button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-2">
               {(!history || history.length === 0) && <div className="text-center text-slate-400 italic py-8">Aucune sauvegarde historique disponible</div>}
@@ -1794,7 +1787,7 @@
                     <div className="font-medium text-slate-700 text-sm">
                       {new Date(h.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
                     </div>
-                    <div className="text-[10px] text-slate-400">{(h.size / 1024).toFixed(1)} KB · {formatRelativeTime(h.date)}</div>
+                    <div className="text-[11px] text-slate-400">{(h.size / 1024).toFixed(1)} KB · {formatRelativeTime(h.date)}</div>
                   </div>
                   <button onClick={() => onRestore(h)} className="px-3 py-1.5 bg-blue-50 text-blue-600 text-xs font-medium rounded hover:bg-blue-100 flex items-center gap-1">
                     <RotateCcw size={12}/> Restaurer
@@ -1802,7 +1795,7 @@
                 </div>
               ))}
             </div>
-            <div className="p-3 border-t border-slate-100 bg-slate-50 text-[10px] text-slate-500 text-center shrink-0">
+            <div className="p-3 border-t border-slate-100 bg-slate-50 text-[11px] text-slate-500 text-center shrink-0">
               Les 5 dernières versions sont conservées sur ton Drive
             </div>
           </div>
@@ -1848,7 +1841,7 @@
               <h3 className="font-bold text-slate-800 flex items-center gap-2">
                 <Wand size={18} className="text-purple-600"/> Vérifier les catégories proposées
               </h3>
-              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"><X size={20}/></button>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100" aria-label="Fermer"><X size={20}/></button>
             </div>
             <div className="px-4 py-3 bg-purple-50 border-b border-purple-100 text-xs text-purple-700 shrink-0">
               <p>{operations.length} opérations ont été catégorisées automatiquement. Tu peux modifier celles qui ne sont pas correctes en cliquant sur la catégorie.</p>
@@ -1871,7 +1864,7 @@
                   F XPF
                 </button>
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">L'app s'ouvrira par défaut dans cette devise. Tu peux la changer à tout moment via le bouton en haut.</p>
+              <p className="text-[11px] text-slate-400 mt-1">L'app s'ouvrira par défaut dans cette devise. Tu peux la changer à tout moment via le bouton en haut.</p>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {CATEGORY_LIST.map(cat => {
@@ -1928,8 +1921,8 @@
             </div>
           </div>
           <div className="flex gap-1 shrink-0">
-            <button onClick={onAdjust} className="text-[10px] px-2 py-1 bg-white border border-amber-300 text-amber-700 hover:bg-amber-100 rounded">Ajuster seuil</button>
-            <button onClick={onDismiss} className="text-amber-600 hover:text-amber-800 p-1"><X size={16}/></button>
+            <button onClick={onAdjust} className="text-[11px] px-2 py-1 bg-white border border-amber-300 text-amber-700 hover:bg-amber-100 rounded">Ajuster seuil</button>
+            <button onClick={onDismiss} className="text-amber-600 hover:text-amber-800 p-1" aria-label="Fermer"><X size={16}/></button>
           </div>
         </div>
       );
@@ -1938,25 +1931,32 @@
     /* ============================================================
        INDICATEUR ÉPARGNE DU MOIS COURANT
        ============================================================ */
-    const MonthSavingsCard = ({ actual, average, currency }) => {
-      const diff = actual - average;
-      const isAbove = diff > 0;
+    const MonthSavingsCard = ({ actual, average, oneOffs = 0, currency }) => {
+      const diff = actual - average;          // écart au mois ordinaire
+      const gap = Math.max(0, -diff);         // de combien ce mois coûte plus cher
+      // Un mois chargé de ponctuels prévus n'est pas un dérapage : on le dit.
+      const explained = oneOffs > 0 && gap > 0 && oneOffs >= gap * 0.8;
+      const unexplained = Math.max(0, gap - oneOffs);
       return (
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-              <PiggyBank size={13}/> Épargne ce mois-ci
+              <PiggyBank size={13}/> Ce mois-ci
             </span>
           </div>
-          <div className="flex items-end gap-3">
+          <div className="flex items-end gap-3 flex-wrap">
             <div>
-              <div className={`text-2xl font-bold ${actual > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+              <div className={`text-2xl font-bold ${actual >= 0 ? 'text-emerald-600' : (explained ? 'text-slate-700' : 'text-rose-600')}`}>
                 {actual > 0 ? '+' : ''}{formatCurrency(actual, currency)}
               </div>
-              <div className="text-xs text-slate-400 mt-1">vs moyenne lissée : {formatCurrency(average, currency)}</div>
-            </div>
-            <div className={`text-xs font-medium ml-auto ${isAbove ? 'text-emerald-600' : 'text-rose-600'}`}>
-              {isAbove ? '▲' : '▼'} {formatCurrency(Math.abs(diff), currency)}
+              <div className="text-xs text-slate-500 mt-1">
+                {gap === 0
+                  ? <>Un mois ordinaire te laisse {formatCurrency(average, currency)}.</>
+                  : explained
+                    ? <>Ce mois coûte {formatCurrency(gap, currency)} de plus qu'un mois ordinaire, et c'est normal : il porte {formatCurrency(oneOffs, currency)} de dépenses ponctuelles prévues.</>
+                    : <>Ce mois coûte {formatCurrency(gap, currency)} de plus qu'un mois ordinaire{oneOffs > 0 ? <>, dont {formatCurrency(oneOffs, currency)} de ponctuels prévus</> : null}
+                       {unexplained > 0 ? <> — il reste {formatCurrency(unexplained, currency)} sans explication prévue.</> : '.'}</>}
+              </div>
             </div>
           </div>
         </div>
@@ -2010,7 +2010,7 @@
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
+              <thead className="bg-slate-50 text-[11px] uppercase text-slate-500">
                 <tr>
                   <th className="px-4 py-2.5 text-left">Année</th>
                   <th className="px-4 py-2.5 text-right">Revenus</th>
@@ -2071,7 +2071,7 @@
                   <div className="flex-1 text-left text-slate-700 font-medium">
                     {row.current > 0 ? formatCurrency(row.current, currency) : '-'}
                   </div>
-                  <div className={`w-20 text-right text-[10px] font-bold ${row.delta > 0 ? 'text-rose-500' : row.delta < 0 ? 'text-emerald-500' : 'text-slate-400'}`}>
+                  <div className={`w-20 text-right text-[11px] font-bold ${row.delta > 0 ? 'text-rose-500' : row.delta < 0 ? 'text-emerald-500' : 'text-slate-400'}`}>
                     {row.pctChange > 0 ? '+' : ''}{Math.round(row.pctChange)}%
                   </div>
                 </div>
@@ -2114,7 +2114,7 @@
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-zoom max-h-[90vh] flex flex-col">
             <div className="p-4 border-b border-slate-100 flex justify-between items-center shrink-0">
               <h3 className="font-bold text-slate-800">{initialData ? 'Modifier la poche' : 'Nouvelle poche d\'épargne'}</h3>
-              <button onClick={onClose} className="p-1 text-slate-400"><X size={20}/></button>
+              <button onClick={onClose} className="p-1 text-slate-400" aria-label="Fermer"><X size={20}/></button>
             </div>
             <div className="p-4 space-y-3 overflow-y-auto">
               <div>
@@ -2146,18 +2146,18 @@
               <div>
                 <label className="text-xs font-medium text-slate-500 uppercase">Versement mensuel ({currency})</label>
                 <input type="number" value={monthlyDeposit} onChange={(e) => setMonthlyDeposit(e.target.value)} className="w-full p-2 border border-slate-300 rounded-lg mt-1"/>
-                <p className="text-[10px] text-slate-400 mt-1">Apparaîtra en dépense automatique sur le compte courant. Mets 0 si pas de versement régulier.</p>
+                <p className="text-[11px] text-slate-400 mt-1">Apparaîtra en dépense automatique sur le compte courant. Mets 0 si pas de versement régulier.</p>
               </div>
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
                 <div>
                   <label className="text-xs font-medium text-slate-500 uppercase">Date de début</label>
                   <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full p-2 border border-slate-300 rounded-lg mt-1"/>
-                  <p className="text-[10px] text-slate-400 mt-1">Quand commencer à verser</p>
+                  <p className="text-[11px] text-slate-400 mt-1">Quand commencer à verser</p>
                 </div>
                 <div>
                   <label className="text-xs font-medium text-slate-500 uppercase">Date de fin (optionnel)</label>
                   <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full p-2 border border-slate-300 rounded-lg mt-1"/>
-                  <p className="text-[10px] text-slate-400 mt-1">Pour arrêter les versements</p>
+                  <p className="text-[11px] text-slate-400 mt-1">Pour arrêter les versements</p>
                 </div>
               </div>
               <div className="bg-amber-50 border border-amber-200 rounded-lg p-2 text-[11px] text-amber-800 mt-2">
@@ -2200,7 +2200,7 @@
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-zoom">
             <div className="p-4 border-b border-slate-100 flex justify-between items-center">
               <h3 className="font-bold text-slate-800">{initialData ? 'Modifier l\'objectif' : 'Nouvel objectif'}</h3>
-              <button onClick={onClose} className="p-1 text-slate-400"><X size={20}/></button>
+              <button onClick={onClose} className="p-1 text-slate-400" aria-label="Fermer"><X size={20}/></button>
             </div>
             <div className="p-4 space-y-3">
               <div>
@@ -2431,11 +2431,11 @@
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
                   <div className="bg-slate-50 rounded-lg p-3">
-                    <div className="text-[10px] uppercase text-slate-500 font-bold">Total actuel</div>
+                    <div className="text-[11px] uppercase text-slate-500 font-bold">Total actuel</div>
                     <div className="text-xl font-bold text-slate-700">{formatCurrency(totalSavings * rate, currency)}</div>
                   </div>
                   <div className="bg-emerald-50 rounded-lg p-3">
-                    <div className="text-[10px] uppercase text-emerald-700 font-bold">Projection 10 ans</div>
+                    <div className="text-[11px] uppercase text-emerald-700 font-bold">Projection 10 ans</div>
                     <div className="text-xl font-bold text-emerald-700">{formatCurrency(totalProjected10y * rate, currency)}</div>
                   </div>
                 </div>
@@ -2448,11 +2448,11 @@
                         <div className="flex justify-between items-start mb-2">
                           <div>
                             <div className="font-medium text-slate-800 text-sm">{acc.name}</div>
-                            <div className="text-[10px] text-slate-400">{acc.type} · {acc.annualRate}%/an · +{formatCurrency(acc.monthlyDeposit * rate, currency)}/mois</div>
+                            <div className="text-[11px] text-slate-400">{acc.type} · {acc.annualRate}%/an · +{formatCurrency(acc.monthlyDeposit * rate, currency)}/mois</div>
                           </div>
                           <div className="text-right">
                             <div className="font-bold text-slate-700 text-sm">{formatCurrency(acc.balance * rate, currency)}</div>
-                            <div className="text-[10px] text-emerald-600">→ {formatCurrency(final * rate, currency)} dans 10 ans</div>
+                            <div className="text-[11px] text-emerald-600">→ {formatCurrency(final * rate, currency)} dans 10 ans</div>
                           </div>
                         </div>
                       </div>
@@ -2471,27 +2471,27 @@
             </p>
             <div className="grid grid-cols-3 gap-3 mb-4">
               <div>
-                <label className="text-[10px] uppercase text-slate-500 font-bold">Versement / mois ({currency})</label>
+                <label className="text-[11px] uppercase text-slate-500 font-bold">Versement / mois ({currency})</label>
                 <input type="number" value={whatIfAmount} onChange={(e) => setWhatIfAmount(parseFloat(e.target.value) || 0)} className="w-full p-2 border border-slate-300 rounded-lg mt-1 text-sm"/>
               </div>
               <div>
-                <label className="text-[10px] uppercase text-slate-500 font-bold">Taux annuel %</label>
+                <label className="text-[11px] uppercase text-slate-500 font-bold">Taux annuel %</label>
                 <input type="number" step="0.1" value={whatIfRate} onChange={(e) => setWhatIfRate(parseFloat(e.target.value) || 0)} className="w-full p-2 border border-slate-300 rounded-lg mt-1 text-sm"/>
               </div>
               <div>
-                <label className="text-[10px] uppercase text-slate-500 font-bold">Années</label>
+                <label className="text-[11px] uppercase text-slate-500 font-bold">Années</label>
                 <input type="number" min="1" max="40" value={whatIfYears} onChange={(e) => setWhatIfYears(parseInt(e.target.value) || 1)} className="w-full p-2 border border-slate-300 rounded-lg mt-1 text-sm"/>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3 mb-3">
               <div className="bg-slate-50 rounded-lg p-3">
-                <div className="text-[10px] uppercase text-slate-500 font-bold">Sans placement (cash)</div>
+                <div className="text-[11px] uppercase text-slate-500 font-bold">Sans placement (cash)</div>
                 <div className="text-lg font-bold text-slate-700">{formatCurrency(whatIfFinal.cash, currency)}</div>
               </div>
               <div className="bg-emerald-50 rounded-lg p-3">
-                <div className="text-[10px] uppercase text-emerald-700 font-bold">Avec placement ({whatIfRate}%)</div>
+                <div className="text-[11px] uppercase text-emerald-700 font-bold">Avec placement ({whatIfRate}%)</div>
                 <div className="text-lg font-bold text-emerald-700">{formatCurrency(whatIfFinal.place, currency)}</div>
-                <div className="text-[10px] text-emerald-600 mt-1">Gain : +{formatCurrency(whatIfFinal.place - whatIfFinal.cash, currency)}</div>
+                <div className="text-[11px] text-emerald-600 mt-1">Gain : +{formatCurrency(whatIfFinal.place - whatIfFinal.cash, currency)}</div>
               </div>
             </div>
             {RechartsLib && whatIfData.length > 0 && (
@@ -2508,7 +2508,7 @@
                 </ResponsiveContainer>
               </div>
             )}
-            <p className="text-[10px] text-slate-400 mt-2 italic">
+            <p className="text-[11px] text-slate-400 mt-2 italic">
               Cette simulation suppose un taux fixe et constant. Les rendements réels (notamment crypto/actions) sont volatils. Ceci n'est pas un conseil financier.
             </p>
           </div>
@@ -2641,7 +2641,7 @@
               <h3 className="font-bold text-slate-800 flex items-center gap-2">
                 <History size={18} className="text-blue-600"/> Sauvegardes quotidiennes
               </h3>
-              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100"><X size={20}/></button>
+              <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100" aria-label="Fermer"><X size={20}/></button>
             </div>
             <div className="px-4 py-3 bg-blue-50 border-b border-blue-100 text-xs text-blue-700 shrink-0">
               Un instantané de tes données est pris automatiquement chaque jour et conservé 30 jours. Utile en cas de problème technique.
@@ -2663,7 +2663,7 @@
                       <div className="font-medium text-slate-700 text-sm">
                         {new Date(snap.snapshot_date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
                       </div>
-                      <div className="text-[10px] text-slate-400">{nbOps} opération(s) enregistrée(s)</div>
+                      <div className="text-[11px] text-slate-400">{nbOps} opération(s) enregistrée(s)</div>
                     </div>
                     <button onClick={() => onRestore(snap)} className="px-3 py-1.5 bg-blue-50 text-blue-600 text-xs font-medium rounded hover:bg-blue-100 flex items-center gap-1 shrink-0">
                       <RotateCcw size={12}/> Restaurer
@@ -3530,6 +3530,27 @@
       }, [baseForecast, currency]);
 
       const minBalance = Math.min(...displayedForecast.map(f => f.finalEndBalance));
+
+      // Le point bas : quand, combien, et à cause de quoi
+      const lowPointInfo = useMemo(() => {
+        if (!displayedForecast || !displayedForecast.length) return null;
+        let lo = displayedForecast[0];
+        displayedForecast.forEach(m => { if (m.finalEndBalance < lo.finalEndBalance) lo = m; });
+        const cause = (lo.activeOperations || [])
+          .filter(o => o.type === OperationType.EXPENSE && o.amount > 0)
+          .sort((a, b) => b.amount - a.amount)[0] || null;
+        const [y, mo] = lo.monthKey.split('-').map(Number);
+        const noms = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+        return { month: lo.monthKey, label: noms[mo - 1] + ' ' + y, value: lo.finalEndBalance, cause };
+      }, [displayedForecast]);
+
+      // Part de ponctuel dans le mois en cours : explique un mois qui coûte cher
+      const currentMonthOneOffs = useMemo(() => {
+        if (!displayedForecast || !displayedForecast[0]) return 0;
+        return (displayedForecast[0].activeOperations || [])
+          .filter(o => o.type === OperationType.EXPENSE && o.frequency === Frequency.ONCE)
+          .reduce((s, o) => s + (o.amount || 0), 0);
+      }, [displayedForecast]);
       const currentMonthData = displayedForecast[0] || { finalEndBalance: 0 };
 
       // Filtres avancés sur les opérations
@@ -3691,7 +3712,7 @@
           }))
           .sort((a, b) => b.value - a.value)
           .slice(0, 5);
-      }, [operations, currency]);
+      }, [operations, envelopesMonthly, currency]);
 
       // Comparaison N vs N-1 par catégorie
       const yearComparison = useMemo(() => {
@@ -3810,13 +3831,13 @@
           {/* MOBILE NAV */}
           <div className="md:hidden flex shrink-0 bg-white border-t border-slate-200 fixed bottom-0 left-0 right-0 z-50 h-16 pb-safe">
             <button onClick={() => setActiveTab('chart')} className={`flex-1 flex flex-col items-center justify-center ${activeTab === 'chart' ? 'text-blue-600' : 'text-slate-400'}`}>
-              <TrendingUp size={20}/><span className="text-[10px] mt-1 font-medium">Vision</span>
+              <TrendingUp size={20}/><span className="text-[11px] mt-1 font-medium">Vision</span>
             </button>
             <button onClick={() => setActiveTab('ops')} className={`flex-1 flex flex-col items-center justify-center ${activeTab === 'ops' ? 'text-blue-600' : 'text-slate-400'}`}>
-              <Settings size={20}/><span className="text-[10px] mt-1 font-medium">Opérations</span>
+              <Settings size={20}/><span className="text-[11px] mt-1 font-medium">Opérations</span>
             </button>
             <div className="absolute -top-6 left-1/2 -translate-x-1/2">
-              <button onClick={() => { setEditingOperation(null); setIsFormOpen(true); }} className="w-14 h-14 bg-blue-600 rounded-full text-white shadow-lg shadow-blue-200 flex items-center justify-center hover:scale-105 transition-transform">
+              <button onClick={() => { setEditingOperation(null); setIsFormOpen(true); }} className="w-14 h-14 bg-blue-600 rounded-full text-white shadow-lg shadow-blue-200 flex items-center justify-center hover:scale-105 transition-transform" aria-label="Ajouter">
                 <Plus size={28}/>
               </button>
             </div>
@@ -3829,15 +3850,15 @@
                 <TrendingUp size={24} className="text-blue-600" /> CashFlow Vision
               </h1>
               <div className="flex gap-1">
-                <button onClick={handleExport} title="Exporter JSON" className="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-blue-600"><Download size={18} /></button>
-                <button onClick={handleImportClick} title="Importer JSON" className="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-emerald-600"><Upload size={18} /></button>
+                <button onClick={handleExport} title="Exporter JSON" className="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-blue-600" aria-label="Télécharger"><Download size={18} /></button>
+                <button onClick={handleImportClick} title="Importer JSON" className="p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-emerald-600" aria-label="Importer"><Upload size={18} /></button>
                 <input type="file" ref={fileInputRef} onChange={handleImportFile} className="hidden" accept=".json" />
               </div>
             </div>
 
             {/* COMPTE CONNECTÉ */}
             <div className="px-6 py-2 hidden md:flex items-center justify-between bg-slate-50 border-b border-slate-100">
-              <span className="text-[10px] text-slate-400 truncate flex-1" title={session.user.email}>
+              <span className="text-[11px] text-slate-400 truncate flex-1" title={session.user.email}>
                 {session.user.email}
               </span>
               <button 
@@ -3852,7 +3873,7 @@
                     }
                   });
                 }}
-                className="text-[10px] text-slate-400 hover:text-rose-600 font-medium ml-2 shrink-0"
+                className="text-[11px] text-slate-400 hover:text-rose-600 font-medium ml-2 shrink-0"
               >
                 Déconnexion
               </button>
@@ -3862,7 +3883,7 @@
             <div 
               onClick={handleForceSave}
               title="Cliquer pour forcer une sauvegarde"
-              className={`text-[10px] px-6 py-1.5 font-bold uppercase tracking-wider flex items-center justify-between cursor-pointer hover:brightness-95 transition-all ${
+              className={`text-[11px] px-6 py-1.5 font-bold uppercase tracking-wider flex items-center justify-between cursor-pointer hover:brightness-95 transition-all ${
                 storageStatus === 'saved' ? 'text-emerald-600 bg-emerald-50' :
                 storageStatus === 'saving' ? 'text-blue-600 bg-blue-50' :
                 storageStatus === 'local-only' ? 'text-amber-600 bg-amber-50' :
@@ -3879,7 +3900,7 @@
                  storageStatus === 'local-only' ? 'Local uniquement' :
                  storageStatus === 'error' ? 'Erreur réseau' : 'Inactif'}
               </span>
-              <span className="text-[9px] opacity-70">{formatRelativeTime(lastSaveAt)}</span>
+              <span className="text-[11px] opacity-70">{formatRelativeTime(lastSaveAt)}</span>
             </div>
 
             {/* FICHIERS ET SAUVEGARDES — zone système, avec le compte */}
@@ -3945,12 +3966,12 @@
             {/* RACCOURCI — prochaines dépenses exceptionnelles */}
             {upcomingOneOffs.length > 0 && (
               <div className="px-4 pt-4">
-                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1.5">Prochaines dépenses exceptionnelles</div>
+                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-1.5">Prochaines dépenses exceptionnelles</div>
                 <div className="space-y-0.5">
                   {upcomingOneOffs.map(op => (
                     <button key={op.id} onClick={() => { setEditingOperation(op); setIsFormOpen(true); }}
                       className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-100 text-left transition-colors">
-                      <span className="w-12 shrink-0 text-[10px] text-slate-400 font-medium">{shortMonth(op.date)}</span>
+                      <span className="w-12 shrink-0 text-[11px] text-slate-400 font-medium">{shortMonth(op.date)}</span>
                       <span className="flex-1 min-w-0 truncate text-xs text-slate-700">{op.label}</span>
                       <span className="text-xs font-bold text-slate-700 shrink-0">-{Math.round(toView(op.amount))}</span>
                     </button>
@@ -3962,14 +3983,14 @@
             {/* RACCOURCI — enveloppes en cours */}
             {envelopes.length > 0 && (
               <div className="px-4 pt-4">
-                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1.5">Enveloppes · reste à payer</div>
+                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wide mb-1.5">Enveloppes · reste à payer</div>
                 <div className="space-y-0.5">
                   {envelopes.map(env => {
                     const r = (baseForecast.envelopeRest || {})[env.id] || { rest: env.total || 0, month: env.targetMonth, over: 0 };
                     return (
                       <button key={env.id} onClick={() => setIsEnvelopesOpen(true)}
                         className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-violet-50 text-left transition-colors">
-                        <span className="w-12 shrink-0 text-[10px] text-slate-400 font-medium">{shortMonth((r.month || env.targetMonth) + '-01')}</span>
+                        <span className="w-12 shrink-0 text-[11px] text-slate-400 font-medium">{shortMonth((r.month || env.targetMonth) + '-01')}</span>
                         <span className="flex-1 min-w-0 truncate text-xs text-slate-700">{env.name}</span>
                         <span className={`text-xs font-bold shrink-0 ${r.over > 0 ? 'text-rose-600' : 'text-violet-700'}`}>
                           {Math.round(toView(r.rest))}
@@ -3980,33 +4001,6 @@
                 </div>
               </div>
             )}
-
-            {/* SIMULATION MODE */}
-            <div className={`p-3 mx-4 mt-3 rounded-xl transition-all border ${isSimulationMode ? 'bg-amber-50 border-amber-200 sim-active' : 'bg-slate-50 border-slate-200'}`}>
-              <div className="flex justify-between items-center mb-2">
-                <span className={`text-xs font-bold uppercase ${isSimulationMode ? 'text-amber-700' : 'text-slate-500'}`}>
-                  {isSimulationMode ? 'Mode Simulation' : 'Outils'}
-                </span>
-                <FlaskConical size={14} className={isSimulationMode ? 'text-amber-600' : 'text-slate-400'} />
-              </div>
-              {isSimulationMode ? (
-                <div>
-                  <p className="text-[10px] text-amber-700 mb-2">Modifications non sauvegardées. Tester en sécurité.</p>
-                  <button onClick={toggleSimulationMode} className="w-full py-2 bg-amber-600 text-white text-xs font-bold rounded-lg shadow-sm hover:bg-amber-700 flex items-center justify-center gap-1">
-                    <PowerOff size={12} /> Quitter & Restaurer
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <button onClick={toggleSimulationMode} className="w-full py-1.5 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded-lg hover:border-blue-400 hover:text-blue-600 flex items-center justify-center gap-1">
-                    <FlaskConical size={12} /> Lancer le Simulateur
-                  </button>
-                  <button onClick={handleResetAll} className="w-full py-1 bg-slate-50 border border-slate-200 text-slate-400 text-[10px] font-medium rounded-lg hover:border-rose-200 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center gap-1">
-                    <Trash2 size={10} /> Tout effacer
-                  </button>
-                </div>
-              )}
-            </div>
 
             <div className="flex-1 min-h-0" />
 
@@ -4048,31 +4042,30 @@
               <div className="flex items-center gap-4 w-full md:w-auto">
                 <div className="flex justify-between w-full md:w-auto md:gap-8">
                   <div>
-                    <div className="text-[10px] md:text-xs text-slate-400 uppercase">Solde fin de mois</div>
+                    <div className="text-[11px] md:text-xs text-slate-400 uppercase">Solde fin de mois</div>
                     <div className={`font-bold text-base md:text-lg ${currentMonthData.finalEndBalance < 0 ? 'text-rose-600' : 'text-slate-800'}`}>
                       {formatCurrency(currentMonthData.finalEndBalance, currency)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] md:text-xs text-slate-400 uppercase" title="Opérations récurrentes actives ce mois">Cap. actuelle</div>
-                    <div className={`font-bold text-base md:text-lg flex items-center gap-1 ${savingsCapacityNow > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                      <PiggyBank size={14} className="text-slate-400"/>
-                      {savingsCapacityNow > 0 ? '+' : ''}{formatCurrency(savingsCapacityNow, currency)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] md:text-xs text-slate-400 uppercase" title="Toutes opérations récurrentes lissées au mois">Cap. lissée</div>
+                    <div className="text-[11px] md:text-xs text-slate-400 uppercase" title="Entrées moins sorties récurrentes, ramenées au mois">Reste chaque mois</div>
                     <div className={`font-bold text-base md:text-lg flex items-center gap-1 ${savingsCapacityLisse > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                       <Repeat size={14} className="text-slate-400"/>
                       {savingsCapacityLisse > 0 ? '+' : ''}{formatCurrency(savingsCapacityLisse, currency)}
                     </div>
                   </div>
                   <div className="text-right md:text-left">
-                    <div className="text-[10px] md:text-xs text-slate-400 uppercase">Point Bas</div>
-                    <div className={`font-bold text-base md:text-lg flex items-center justify-end md:justify-start gap-1 ${minBalance < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                      {minBalance < 0 && <TrendingDown size={14}/>}
+                    <div className="text-[11px] md:text-xs text-slate-400 uppercase">Point bas</div>
+                    <div className={`font-bold text-base md:text-lg flex items-center justify-end md:justify-start gap-1 ${minBalance < criticalThreshold ? 'text-rose-600' : 'text-emerald-600'}`}>
+                      {minBalance < criticalThreshold && <TrendingDown size={14}/>}
                       {formatCurrency(minBalance, currency)}
                     </div>
+                    {lowPointInfo && (
+                      <div className="text-[11px] text-slate-400 leading-tight">
+                        {lowPointInfo.label}
+                        {lowPointInfo.cause ? ' · ' + lowPointInfo.cause.label : ''}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -4087,9 +4080,7 @@
               <div className="flex gap-1 border-b border-slate-200 -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 overflow-x-auto">
                 {[
                   { id: 'main', label: 'Vue principale', icon: TrendingUp },
-                  { id: 'yearly', label: 'Annuel', icon: Calendar },
-                  { id: 'savings', label: 'Épargne & placements', icon: PiggyBank },
-                  { id: 'goals', label: 'Objectifs', icon: Tag }
+                  { id: 'yearly', label: 'Annuel', icon: Calendar }
                 ].map(tab => {
                   const Icon = tab.icon;
                   const isActive = activeView === tab.id;
@@ -4133,25 +4124,16 @@
               {/* VUE PRINCIPALE */}
               {activeView === 'main' && (
                 <>
-                  <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
-                    <div className="xl:col-span-3">
-                      <ForecastChart data={displayedForecast} isSimulation={isSimulationMode} currency={currency} />
-                    </div>
-                    {showAnalytics && operations.length > 0 && (
-                      <div className="xl:col-span-2">
-                        <CategoryPieChart operations={operations} currency={currency} />
-                      </div>
-                    )}
-                  </div>
+                  <ForecastChart data={displayedForecast} isSimulation={isSimulationMode} currency={currency} />
 
                   {operations.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <MonthSavingsCard 
+                    <div className="grid grid-cols-1 gap-4">
+                      <MonthSavingsCard
                         actual={currentMonthSavings}
                         average={savingsCapacityLisse}
+                        oneOffs={currentMonthOneOffs}
                         currency={currency}
                       />
-                      <TopLeaksCard leaks={top5Leaks} currency={currency} />
                     </div>
                   )}
 
@@ -4173,36 +4155,6 @@
                 </div>
               )}
 
-              {/* VUE ÉPARGNE */}
-              {activeView === 'savings' && (
-                <SavingsView 
-                  forecast={baseForecast}
-                  currency={currency}
-                  safetyMattress={safetyMattress}
-                  setSafetyMattress={setSafetyMattress}
-                  savingsCapacityLisse={savingsCapacityLisse}
-                  savingsAccounts={savingsAccounts}
-                  onAddAccount={() => { setEditingAccount(null); setIsAccountFormOpen(true); }}
-                  onEditAccount={(a) => { setEditingAccount(a); setIsAccountFormOpen(true); }}
-                  whatIfAmount={whatIfAmount}
-                  setWhatIfAmount={setWhatIfAmount}
-                  whatIfRate={whatIfRate}
-                  setWhatIfRate={setWhatIfRate}
-                  whatIfYears={whatIfYears}
-                  setWhatIfYears={setWhatIfYears}
-                />
-              )}
-
-              {/* VUE OBJECTIFS */}
-              {activeView === 'goals' && (
-                <GoalsView 
-                  goals={goals}
-                  savingsCapacityNow={savingsCapacityNow}
-                  currency={currency}
-                  onEdit={(g) => { setEditingGoal(g); setIsGoalFormOpen(true); }}
-                  onAdd={() => { setEditingGoal(null); setIsGoalFormOpen(true); }}
-                />
-              )}
             </div>
           </main>
 
@@ -4248,7 +4200,7 @@
                     <List size={18} className="text-blue-600"/> Opérations
                     <span className="text-xs font-normal text-slate-400">{mainOps.length} active{mainOps.length > 1 ? 's' : ''}</span>
                   </h3>
-                  <button onClick={() => setIsOpsOpen(false)} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200"><X size={20}/></button>
+                  <button onClick={() => setIsOpsOpen(false)} className="p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200" aria-label="Fermer"><X size={20}/></button>
                 </div>
             {/* RECHERCHE */}
             <div className="px-4 pt-2">
@@ -4268,7 +4220,7 @@
               <div className="flex flex-wrap gap-1">
                 <button 
                   onClick={() => setFilterCategory(null)} 
-                  className={`text-[10px] px-2 py-1 rounded-full font-medium ${!filterCategory ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  className={`text-[11px] px-2 py-1 rounded-full font-medium ${!filterCategory ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
                 >
                   Toutes
                 </button>
@@ -4280,7 +4232,7 @@
                     <button 
                       key={cat.id}
                       onClick={() => setFilterCategory(isActive ? null : cat.id)}
-                      className="text-[10px] px-2 py-1 rounded-full font-medium flex items-center gap-1 border transition-all"
+                      className="text-[11px] px-2 py-1 rounded-full font-medium flex items-center gap-1 border transition-all"
                       style={isActive ? { backgroundColor: cat.color, color: 'white', borderColor: cat.color } : { backgroundColor: cat.color + '15', color: cat.color, borderColor: 'transparent' }}
                     >
                       <span>{cat.icon}</span> {count}
@@ -4290,8 +4242,8 @@
               </div>
               {filterTag && (
                 <div className="mt-2 flex items-center gap-1">
-                  <span className="text-[10px] text-slate-400">Tag:</span>
-                  <button onClick={() => setFilterTag(null)} className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 flex items-center gap-1">
+                  <span className="text-[11px] text-slate-400">Tag:</span>
+                  <button onClick={() => setFilterTag(null)} className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 flex items-center gap-1">
                     {filterTag} <X size={10}/>
                   </button>
                 </div>
@@ -4319,12 +4271,12 @@
                     <div className="font-medium text-slate-700 text-sm truncate">{op.label}</div>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <CategoryChip catId={op.category || DEFAULT_CATEGORY} size="xs"/>
-                      <span className="text-[10px] text-slate-400">{getFrequencyLabel(op)}</span>
+                      <span className="text-[11px] text-slate-400">{getFrequencyLabel(op)}</span>
                       {(op.tags || []).slice(0, 2).map(t => (
                         <button 
                           key={t}
                           onClick={(e) => { e.stopPropagation(); setFilterTag(t); }}
-                          className="text-[9px] px-1 py-0.5 rounded bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
+                          className="text-[11px] px-1 py-0.5 rounded bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
                         >
                           #{t}
                         </button>
@@ -4345,7 +4297,7 @@
                     {showPast ? <ChevronUp size={12}/> : <ChevronDown size={12}/>}
                   </button>
                   {!showPast && (
-                    <p className="text-[10px] text-slate-400 italic -mt-1 mb-1">
+                    <p className="text-[11px] text-slate-400 italic -mt-1 mb-1">
                       Déjà encaissées ou payées : elles n'influencent plus la projection.
                     </p>
                   )}
@@ -4355,7 +4307,7 @@
                         <div key={op.id} onClick={() => { setEditingOperation(op); setIsFormOpen(true); }} className="flex justify-between items-center p-2 bg-slate-50/50 rounded border border-slate-100 hover:bg-white cursor-pointer opacity-80 hover:opacity-100">
                           <div className="min-w-0 flex-1">
                             <div className="font-medium text-slate-600 text-xs truncate">{op.label}</div>
-                            <div className="text-[10px] text-slate-400">{getFrequencyLabel(op)}</div>
+                            <div className="text-[11px] text-slate-400">{getFrequencyLabel(op)}</div>
                           </div>
                           <div className={`text-xs font-bold ${op.type === OperationType.INCOME ? 'text-emerald-600' : 'text-slate-500'}`}>
                             {op.type === OperationType.INCOME ? '+' : '-'}{Math.round(toView(op.amount))}
@@ -4380,7 +4332,7 @@
                         <div key={op.id} onClick={() => { setEditingOperation(op); setIsFormOpen(true); }} className="flex justify-between items-center p-2 bg-slate-50/50 rounded border border-slate-100 hover:bg-white cursor-pointer opacity-80 hover:opacity-100">
                           <div className="min-w-0 flex-1">
                             <div className="font-medium text-slate-600 text-xs truncate">{op.label}</div>
-                            <div className="text-[10px] text-slate-400">{getFrequencyLabel(op)}</div>
+                            <div className="text-[11px] text-slate-400">{getFrequencyLabel(op)}</div>
                           </div>
                           <div className={`text-xs font-bold ${op.type === OperationType.INCOME ? 'text-emerald-600' : 'text-slate-500'}`}>
                             {op.type === OperationType.INCOME ? '+' : '-'}{Math.round(toView(op.amount))}
