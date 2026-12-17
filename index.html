@@ -3567,13 +3567,20 @@
       const upcomingOneOffs = useMemo(() => {
         const curMK = generateMonthKey(new Date());
         return operations
-          .filter(op => op.frequency === Frequency.ONCE
-            && op.type === OperationType.EXPENSE
-            && op.date && String(op.date).substring(0, 7) >= curMK
-            && !isTechnicalOperation(op))
+          .filter(op => {
+            if (op.frequency !== Frequency.ONCE) return false;
+            if (op.type !== OperationType.EXPENSE) return false;
+            if (!op.date || String(op.date).substring(0, 7) < curMK) return false;
+            if (isTechnicalOperation(op)) return false;
+            // Déjà réglée, annulée ou reportée : ce n'est plus une dépense à venir
+            const ym = String(op.date).substring(0, 7);
+            const rec = (actuals && actuals[ym]) ? actuals[ym][op.id] : null;
+            if (rec && rec.status) return false;
+            return true;
+          })
           .sort((a, b) => String(a.date).localeCompare(String(b.date)))
           .slice(0, 4);
-      }, [operations]);
+      }, [operations, actuals]);
 
       const shortMonth = (d) => {
         if (!d) return '';
