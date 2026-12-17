@@ -3854,7 +3854,37 @@
               <span className="text-[9px] opacity-70">{formatRelativeTime(lastSaveAt)}</span>
             </div>
 
-            {/* OUTILS PRINCIPAUX */}
+            {/* SOLDE — l'état, avant les actions */}
+            <div className="p-6 border-b border-slate-200">
+              <label className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2 block">Solde Actuel</label>
+              {isEditingBalance ? (
+                <input 
+                  autoFocus type="number" 
+                  className="w-full text-2xl font-bold text-slate-800 bg-white border rounded px-2 py-1 outline-blue-500" 
+                  value={Math.round(toView(startingBalance))} 
+                  onChange={e => {
+                    const newVal = fromView(parseFloat(e.target.value) || 0);
+                    setStartingBalance(newVal);
+                    // Supprimer l'ajustement du mois courant s'il existe, sinon le solde n'apparaît pas
+                    const currentMK = generateMonthKey(new Date());
+                    setAdjustments(prev => {
+                      if (prev[currentMK] === undefined) return prev;
+                      const next = { ...prev };
+                      delete next[currentMK];
+                      return next;
+                    });
+                  }} 
+                  onBlur={() => setIsEditingBalance(false)} 
+                />
+              ) : (
+                <div onClick={() => setIsEditingBalance(true)} className="text-3xl font-bold text-slate-800 cursor-pointer hover:text-blue-600 flex items-center gap-2">
+                  {formatCurrency(toView(startingBalance), currency)}
+                  <Edit2 size={12} className="opacity-30" />
+                </div>
+              )}
+            </div>
+
+            {/* PORTES D'ENTRÉE */}
             <div className="p-4 bg-slate-50 border-b border-slate-200 space-y-2">
               <button onClick={() => setIsTrackerOpen(true)} className="w-full py-2.5 bg-white border border-slate-300 rounded-lg text-slate-700 font-semibold shadow-sm hover:border-indigo-400 hover:text-indigo-600 flex items-center justify-center gap-2 transition-all text-sm">
                 <CalendarCheck size={16} /> Pilotage du Mois
@@ -3867,6 +3897,10 @@
                   <PiggyBank size={16} /> Enveloppes{envelopes.length > 0 ? ' (' + envelopes.length + ')' : ''}
                 </button>
               </div>
+            </div>
+
+            {/* FICHIERS ET SAUVEGARDES — consulté rarement, donc plus bas */}
+            <div className="px-4 pt-3 space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={handleExport} className="py-2 bg-white border border-slate-300 rounded-lg text-slate-600 text-xs font-medium hover:border-blue-400 hover:text-blue-600 flex items-center justify-center gap-1">
                   <Download size={12}/> Export JSON
@@ -3903,36 +3937,6 @@
                   <button onClick={handleResetAll} className="w-full py-1 bg-slate-50 border border-slate-200 text-slate-400 text-[10px] font-medium rounded-lg hover:border-rose-200 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center gap-1">
                     <Trash2 size={10} /> Tout effacer
                   </button>
-                </div>
-              )}
-            </div>
-
-            {/* SOLDE INITIAL */}
-            <div className="p-6 bg-transparent">
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2 block">Solde Actuel</label>
-              {isEditingBalance ? (
-                <input 
-                  autoFocus type="number" 
-                  className="w-full text-2xl font-bold text-slate-800 bg-white border rounded px-2 py-1 outline-blue-500" 
-                  value={Math.round(toView(startingBalance))} 
-                  onChange={e => {
-                    const newVal = fromView(parseFloat(e.target.value) || 0);
-                    setStartingBalance(newVal);
-                    // Supprimer l'ajustement du mois courant s'il existe, sinon le solde n'apparaît pas
-                    const currentMK = generateMonthKey(new Date());
-                    setAdjustments(prev => {
-                      if (prev[currentMK] === undefined) return prev;
-                      const next = { ...prev };
-                      delete next[currentMK];
-                      return next;
-                    });
-                  }} 
-                  onBlur={() => setIsEditingBalance(false)} 
-                />
-              ) : (
-                <div onClick={() => setIsEditingBalance(true)} className="text-3xl font-bold text-slate-800 cursor-pointer hover:text-blue-600 flex items-center gap-2">
-                  {formatCurrency(toView(startingBalance), currency)}
-                  <Edit2 size={12} className="opacity-30" />
                 </div>
               )}
             </div>
