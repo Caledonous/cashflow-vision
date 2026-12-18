@@ -882,7 +882,7 @@
     /* ============================================================
        CAMEMBERT : DÉPENSES PAR CATÉGORIE (mois courant)
        ============================================================ */
-    const CategoryPieChart = ({ operations, currency, extraMonthly = [] }) => {
+    const CategoryPieChart = ({ operations, currency }) => {
       const rate = currency === 'XPF' ? RATE_EUR_XPF : 1;
       if (!RechartsLib) return null;
       
@@ -899,7 +899,6 @@
           const cat = op.category || DEFAULT_CATEGORY;
           totals[cat] = (totals[cat] || 0) + amount;
         });
-        extraMonthly.forEach(e => { totals[e.catId] = (totals[e.catId] || 0) + e.amount; });
         return Object.entries(totals)
           .map(([catId, val]) => ({
             name: CATEGORIES[catId]?.label || catId,
@@ -909,7 +908,7 @@
           }))
           .filter(d => d.value > 0)
           .sort((a, b) => b.value - a.value);
-      }, [operations, extraMonthly, rate]);
+      }, [operations, rate]);
 
       const total = data.reduce((sum, d) => sum + d.value, 0);
 
@@ -3692,7 +3691,7 @@
           }))
           .sort((a, b) => b.value - a.value)
           .slice(0, 5);
-      }, [operations, envelopesMonthly, currency]);
+      }, [operations, currency]);
 
       // Comparaison N vs N-1 par catégorie
       const yearComparison = useMemo(() => {
@@ -4113,7 +4112,7 @@
                     </div>
                     {showAnalytics && operations.length > 0 && (
                       <div className="xl:col-span-2">
-                        <CategoryPieChart operations={operations} currency={currency} extraMonthly={envelopesMonthly} />
+                        <CategoryPieChart operations={operations} currency={currency} />
                       </div>
                     )}
                   </div>
